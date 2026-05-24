@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.local
+.tmp
+auto-imports.d.ts
+components.d.ts
+.vscode/
+.idea/

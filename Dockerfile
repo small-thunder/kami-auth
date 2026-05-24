@@ -40,7 +40,11 @@ RUN --mount=type=cache,target=/root/.m2 \
     --mount=type=cache,target=/workspace/web/node_modules \
     set -eux; \
     if [ -f web/package.json ]; then \
-        cd web && pnpm install --frozen-lockfile && pnpm build && cd ..; \
+        cd web; \
+        if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile && pnpm build; \
+        elif [ -f package-lock.json ]; then npm ci --no-audit --no-fund && npm run build; \
+        else npm install --no-audit --no-fund && npm run build; fi; \
+        cd ..; \
         # 把构建产物嵌入后端 static
         rm -rf server/src/main/resources/static; \
         mkdir -p server/src/main/resources/static; \

@@ -37,13 +37,21 @@
 - [x] 信封增加 `keyEnvelope` 字段；sign 通用公式 `HMAC(secret, productKey+ts+nonce+(keyEnvelope||"")+payload)`
 - [x] **`CryptoUtilsTest` 7 个用例全部通过**（含完整的 activate / heartbeat 协议端到端模拟，为 SDK 提供权威参考）
 
-### Phase 3 · Vue 3 后台
-- [ ] `web/` 项目（Vite + TS + Element Plus + Pinia + UnoCSS）
-- [ ] 登录、布局、菜单、权限指令
-- [ ] 仪表盘（在线设备 / 心跳趋势 / 激活趋势 / 卡密余量）
-- [ ] 产品管理 / 卡密管理（含批量生成对话框 + CSV 导出）
-- [ ] 设备管理 / 心跳日志 / 审计日志
-- [ ] 个人中心、改密、超管才能看的管理员管理
+### Phase 3 · Vue 3 后台 ✅
+- [x] `web/` 项目（Vite 5 + Vue 3 + TS + Element Plus 2 + Pinia + ECharts）
+- [x] axios 拦截器统一拆 `Result` 信封 + 401/2001 自动跳登录
+- [x] 登录页（默认 admin/admin123 提示）+ Pinia 持久化 token/info
+- [x] 路由级权限：`super` 才能进 `/admin`；`hideInMenu` 控制隐藏路由
+- [x] AdminLayout：可折叠侧栏 + 头部用户菜单
+- [x] **仪表盘**：7 大指标卡 + 24h 心跳趋势 ECharts 折线
+- [x] **产品管理**：列表 / 新建 / 编辑 / 查看密钥（HMAC + RSA 公钥）/ 一键轮转 / 删除
+- [x] **卡密管理**：批量生成对话框（时长/次数/不限 + 前缀 + 备注）+ 自动 CSV 下载 + 批量启停删
+- [x] **设备管理**：在线 / 状态 / 卡密 / 指纹 / 强制解绑 / 封禁 / 解封
+- [x] **心跳日志** + **审计日志**：分页 + 过滤 + 错误码展示
+- [x] **管理员管理**（super 才可见）：增删改 / 重置密码 / 启停
+- [x] **个人中心**：基本信息 + 修改密码（含确认密码校验）
+- [x] `npm run build` 全 TS 类型检查通过；产物 30 chunks，gzip ~430KB
+- [x] Dockerfile 在 builder 阶段自适应（pnpm/npm）打包 web 并嵌入 jar `static/`
 
 ### Phase 4 · 客户端 SDK ✅
 - [x] **Python SDK** (`sdk/python/`)：`kamiauth` 包，纯 `cryptography` + `requests`；支持自定义指纹 / 后台守护心跳线程 / typed errors；`tests/test_protocol.py` 端到端通过
@@ -69,6 +77,7 @@
 | 2026-05-24 | P1 | 完成 admin/product/card/device/log/dashboard 全部 controller·service·mapper·entity·dto；JwtService(admin+client) + SecurityConfig + AuditLog AOP；env 命名统一为 `KAMI_*`；actuator 暴露 health；`mvn compile` 通过 |
 | 2026-05-24 | P2 | 客户端协议（activate/heartbeat/verify/unbind）+ NonceStore + DeviceScanScheduler；信封改为混合加密（双向 RSA(AESKey)+AES(payload)）；CryptoUtilsTest 7 用例全部通过 |
 | 2026-05-24 | P4 | Python SDK + Node SDK 双实现；两边都自带端到端协议测试（mock 服务）；零运行时依赖（Node）/ 仅 cryptography+requests（Python） |
+| 2026-05-24 | P3 | Vue 3 后台 9 个页面全量交付；Vite + TS + Element Plus + ECharts；npm run build 通过；Dockerfile 已自适应 npm/pnpm 把 web 嵌入 jar |
 
 ---
 
