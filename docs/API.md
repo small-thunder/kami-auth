@@ -9,20 +9,26 @@
 
 ```jsonc
 {
-  "productKey": "p_xxx",         // 产品标识（明文）
-  "ts":         1716528000000,    // 客户端毫秒时间戳，与服务端时间偏差 ≤ 5 分钟
-  "nonce":      "uuid-v4",        // 单次随机串，服务端 5 分钟内不允许重复
-  "payload":    "<base64>",       // 加密后的实际业务参数
-  "sign":       "<hex>"           // HMAC-SHA256(secret, productKey + ts + nonce + payload)
+  "productKey":  "p_xxx",        // 产品标识（明文）
+  "ts":          1716528000000,   // 客户端毫秒时间戳，与服务端时间偏差 ≤ 5 分钟
+  "nonce":       "uuid-v4",       // 单次随机串，服务端 5 分钟内不允许重复
+  "payload":     "<base64>",      // 加密后的实际业务参数
+  "sign":        "<hex>",         // HMAC-SHA256(secret, productKey + ts + nonce + [keyEnvelope] + payload)
+  "keyEnvelope": "<base64>"       // 仅 activate 响应出现：RSA(clientPubKey, sessionKey)
 }
 ```
 
-| 阶段 | payload 加密方式 | sign 用的 secret |
-|------|------------------|------------------|
-| 激活 (`activate`) | RSA-OAEP-SHA256(产品公钥) | 产品 `hmac_secret` |
-| 业务 (`heartbeat` / `verify` / `unbind`) | AES-256-GCM(`sessionKey`)；前 12 字节 IV，后 16 字节 Tag | `sessionKey` |
+| 阶段 / 方向 | payload 加密 | keyEnvelope | sign 用的 secret |
+|--|--|--|--|
+| activate 请求 | AES-256-GCM(reqAesKey) | RSA-OAEP-SHA256(产品公钥, reqAesKey) | 产品 `hmac_secret` |
+| activate 响应 | AES-256-GCM(sessionKey) | RSA-OAEP-SHA256(clientPubKey, sessionKey) | 产品 `hmac_secret` |
+| heartbeat/verify/unbind 请求 + 响应 | AES-256-GCM(sessionKey) | 空 | `sessionKey` |
 
-服务端响应同样是信封结构，`payload` 用同一 sessionKey AES-GCM 加密；激活响应里的 `sessionKey` 用客户端临时生成的 RSA 公钥加密下发（防中间人）。
+> **为什么用混合加密？** RSA-OAEP-SHA256 单块仅 190 字节，装不下 JWT(~250B) + clientPubKey PEM(~450B)。所以两个方向都用 RSA 加密一个一次性 AES key，再用该 AES key 加密真正的 payload。客户端解密顺序：① RSA 私钥解 `keyEnvelope` → AES key；② AES-GCM(AES key) 解 `payload` → 业务 JSON。
+
+> **sign 通用公式**：`HMAC(secret, productKey + ts + nonce + (keyEnvelope || "") + payload)`。heartbeat 阶段 keyEnvelope 段就是空字符串。
+
+AES-GCM 二进制布局：`iv(12B) || ciphertext || tag(16B)`，整体 base64。
 
 ---
 

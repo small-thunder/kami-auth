@@ -27,14 +27,15 @@
 - [x] `mvn -DskipTests compile` 通过（JDK 17 + Maven 3.6.3 + aliyun 镜像）
 - [ ] 单元测试：crypto / card 状态机 / activate flow（推迟到 P2 一并补，因为 activate 在 P2）
 
-### Phase 2 · 客户端加密协议
-- [ ] `/api/client/activate`：RSA-OAEP 解请求 → 校 HMAC/nonce/ts → 验卡密 → 绑设备 → 下发 sessionKey + JWT
-- [ ] `/api/client/heartbeat`：JWT + AES-GCM body + HMAC，刷新 expireAt，更新在线状态
-- [ ] `/api/client/verify`：业务深度校验（剩余时长/次数加密下发，绝不返回明文 bool）
-- [ ] `/api/client/unbind`：客户端主动解绑
-- [ ] `NonceStore`：Redis SETNX + TTL，Caffeine fallback
-- [ ] 离线扫描：定时任务把超过 `offline_timeout` 的设备置离线
-- [ ] 自动解绑：`auto_unbind_timeout > 0` 的设备过期解绑
+### Phase 2 · 客户端加密协议 ✅
+- [x] `/api/client/activate`：**混合加密**（RSA(reqAesKey) + AES(payload)）→ 校 HMAC/nonce/ts → 验卡密 → 绑设备 → 下发 sessionKey + JWT
+- [x] `/api/client/heartbeat`：JWT + AES-GCM(sessionKey) + HMAC，刷新 expireAt / online_status
+- [x] `/api/client/verify`：业务深度校验（次数卡在此处扣 1，剩余值加密下发）
+- [x] `/api/client/unbind`：客户端主动解绑（清 sessionKey）
+- [x] `NonceStore`：Redis `SETNX EX` 优先，Caffeine fallback；ts 窗口可配
+- [x] `DeviceScanScheduler`：每分钟离线扫描 + 自动解绑 + 时长卡过期回收
+- [x] 信封增加 `keyEnvelope` 字段；sign 通用公式 `HMAC(secret, productKey+ts+nonce+(keyEnvelope||"")+payload)`
+- [x] **`CryptoUtilsTest` 7 个用例全部通过**（含完整的 activate / heartbeat 协议端到端模拟，为 SDK 提供权威参考）
 
 ### Phase 3 · Vue 3 后台
 - [ ] `web/` 项目（Vite + TS + Element Plus + Pinia + UnoCSS）
@@ -66,6 +67,7 @@
 | 2026-05-24 | P0 | 项目骨架（pom / common / CryptoUtils / schema） |
 | 2026-05-24 | P0 | docker-compose 独立 mysql/redis、Dockerfile 多阶段、compose.app、四份核心文档骨架 |
 | 2026-05-24 | P1 | 完成 admin/product/card/device/log/dashboard 全部 controller·service·mapper·entity·dto；JwtService(admin+client) + SecurityConfig + AuditLog AOP；env 命名统一为 `KAMI_*`；actuator 暴露 health；`mvn compile` 通过 |
+| 2026-05-24 | P2 | 客户端协议（activate/heartbeat/verify/unbind）+ NonceStore + DeviceScanScheduler；信封改为混合加密（双向 RSA(AESKey)+AES(payload)）；CryptoUtilsTest 7 用例全部通过 |
 
 ---
 
@@ -76,3 +78,4 @@
 - **产品级密钥隔离**：每个 product 生成独立 RSA 2048 + HMAC，私钥/HMAC 用全局 `app.crypto.master-key`(AES) 加密后落库，泄露 DB 也拿不到明文。
 - **心跳响应不返回布尔**：返回剩余 ttl + 加密的产品配置，破解者无法 patch 一个 `if(authed)` 跳过。
 - **nonce 防重放**：Redis 优先（`SET key 1 EX 600 NX`），未配置 Redis 则 Caffeine（仅单实例可用）。
+- **混合加密**：RSA-OAEP-SHA256 单块 190B，装不下 JWT(~250B) + clientPubKey PEM(~450B)，所以 activate 双向都走 `RSA(临时AES key) + AES-GCM(payload)`，并在信封增加 `keyEnvelope` 字段；heartbeat 阶段已有 sessionKey，无需再走 RSA。
