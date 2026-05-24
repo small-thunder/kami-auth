@@ -6,3 +6,7 @@ auto-imports.d.ts
 components.d.ts
 .vscode/
 .idea/
+
+# vue-tsc 误生成的伴生 js 编译产物（应只走 vite，本仓库 tsconfig.app.json 已加 noEmit:true，仍兜底防御）
+src/**/*.vue.js
+src/**/*.vue.d.ts
