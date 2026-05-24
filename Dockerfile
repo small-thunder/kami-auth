@@ -29,10 +29,11 @@ RUN set -eux; \
 
 WORKDIR /workspace
 
-# 1. 先拷贝依赖描述并预拉，提高缓存命中
+# 1. 先拷依赖描述 + 镜像源 settings，提高缓存命中
 COPY server/pom.xml server/pom.xml
+COPY .mvn-settings.xml .mvn-settings.xml
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -f server/pom.xml -DskipTests dependency:go-offline || true
+    mvn -B -s .mvn-settings.xml -f server/pom.xml -DskipTests dependency:go-offline || true
 
 # 2. 拷源码并构建 web（如果存在）+ server jar
 COPY . .
@@ -50,7 +51,7 @@ RUN --mount=type=cache,target=/root/.m2 \
         mkdir -p server/src/main/resources/static; \
         cp -r web/dist/* server/src/main/resources/static/; \
     fi; \
-    mvn -B -f server/pom.xml -DskipTests clean package; \
+    mvn -B -s .mvn-settings.xml -f server/pom.xml -DskipTests clean package; \
     cp server/target/kami-auth-server.jar /workspace/app.jar
 
 # =============================================================

@@ -33,8 +33,18 @@ public class KamiProperties {
     @Data
     public static class Security {
         private int requestTtlSeconds = 300;
-        private int clientRatePerMinute = 120;
-        private int adminLoginRatePerMinute = 10;
+        private RateLimit rateLimit = new RateLimit();
+
+        @Data
+        public static class RateLimit {
+            private boolean enabled = true;
+            /** /api/client/activate 每分钟每 IP */
+            private int activateRatePerMin = 10;
+            /** /api/client/{heartbeat,verify,unbind} 每分钟每 IP */
+            private int heartbeatRatePerMin = 600;
+            /** /api/admin/auth/login 每分钟每 IP */
+            private int adminLoginRatePerMin = 30;
+        }
     }
 
     @Data

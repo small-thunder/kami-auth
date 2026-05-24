@@ -12,7 +12,7 @@
 - [x] `PROGRESS.md` 路线图
 - [x] `docs/API.md` / `docs/SECURITY.md` / `docs/DEPLOY.md` 骨架
 - [x] `git init` 完成；远程已添加 `https://github.com/small-thunder/kami-auth`，**等用户执行 `git push -u origin main`**
-- [ ] GitHub Actions：PR / push 时执行 `mvn -B verify` + 镜像构建（Phase 5 完成）
+- [x] GitHub Actions：`ci.yml`（mvn verify + web build + python/node SDK test）+ `release.yml`（GHCR 多架构镜像）
 
 ### Phase 1 · 后端管理域 ✅
 - [x] `modules/admin`：登录(JWT)、个人信息、改密、登出（审计）；登录失败计数（Caffeine + Redis）
@@ -60,11 +60,13 @@
 - [x] 协议字段顺序、签名公式与 server / Java 测试**完全一致**
 
 ### Phase 5 · 加固
-- [ ] 全局限流（Bucket4j 或自研）
-- [ ] 风控：异常 IP / 心跳频率突变 → 告警 webhook
-- [ ] ProGuard / ClassFinal 混淆服务端 jar
-- [ ] GitHub Actions：构建 + Docker 镜像推送 GHCR
-- [ ] 部署演练：阿里云 ECS / 自托管 docker swarm
+- [x] 全局限流：自研 `TokenBucket`（CAS 无锁 + nanosPerToken 抗整除溢出）+ `RateLimitFilter`（`OncePerRequestFilter`，Caffeine 5w IP / 30min 过期）；3 个独立桶（activate/heartbeat/admin-login）；`429 + Retry-After + RATE_LIMIT(4005)`；`TokenBucketTest` 3 用例（突发、低速率、并发）通过
+- [x] GitHub Actions：`ci.yml`（mvn verify + web build + sdk-python/node test）+ `release.yml`（QEMU 多架构 amd64+arm64 → GHCR，metadata-action 自动打 `latest` / `vMAJOR.MINOR` / `sha-xxxxxxx` 标签，BuildKit gha cache）
+- [x] 根 `README.md` 重写：徽章 / 快速开始（GHCR vs 源码）/ Python+Node 一分钟集成示例 / 安全清单 / 目录树
+- [x] `docs/DEPLOY.md` 加 GHCR 拉镜像、限流调优表；`docker-compose.app.yml` 支持 `KAMI_IMAGE` 注入预构建镜像
+- [ ] 风控：异常 IP / 心跳频率突变 → 告警 webhook（留待生产观测后再上）
+- [ ] ProGuard / ClassFinal 混淆服务端 jar（按客户需求按需启用）
+- [ ] 部署演练：阿里云 ECS / 自托管 docker swarm（用户侧）
 
 ---
 
@@ -78,6 +80,7 @@
 | 2026-05-24 | P2 | 客户端协议（activate/heartbeat/verify/unbind）+ NonceStore + DeviceScanScheduler；信封改为混合加密（双向 RSA(AESKey)+AES(payload)）；CryptoUtilsTest 7 用例全部通过 |
 | 2026-05-24 | P4 | Python SDK + Node SDK 双实现；两边都自带端到端协议测试（mock 服务）；零运行时依赖（Node）/ 仅 cryptography+requests（Python） |
 | 2026-05-24 | P3 | Vue 3 后台 9 个页面全量交付；Vite + TS + Element Plus + ECharts；npm run build 通过；Dockerfile 已自适应 npm/pnpm 把 web 嵌入 jar |
+| 2026-05-24 | P5 | TokenBucket + RateLimitFilter + 3 单测；CI/Release Actions（多架构 GHCR）；README 重写；DEPLOY 加 GHCR 拉镜像 + 限流调优；compose.app 支持 KAMI_IMAGE 注入；application.yml 改用嵌套 `rate-limit` 段对齐 KamiProperties |
 
 ---
 
@@ -89,3 +92,5 @@
 - **心跳响应不返回布尔**：返回剩余 ttl + 加密的产品配置，破解者无法 patch 一个 `if(authed)` 跳过。
 - **nonce 防重放**：Redis 优先（`SET key 1 EX 600 NX`），未配置 Redis 则 Caffeine（仅单实例可用）。
 - **混合加密**：RSA-OAEP-SHA256 单块 190B，装不下 JWT(~250B) + clientPubKey PEM(~450B)，所以 activate 双向都走 `RSA(临时AES key) + AES-GCM(payload)`，并在信封增加 `keyEnvelope` 字段；heartbeat 阶段已有 sessionKey，无需再走 RSA。
+- **限流自研而非 Bucket4j**：单进程足够（Spring 本就是单 JVM），自研 `TokenBucket` 仅 `AtomicLong` + CAS，不引入 Bucket4j 30+ 类；Caffeine 5w IP / 30min 过期足够覆盖任何 SaaS 规模；多实例横向扩展时再切 Redis 版本。
+- **限流分桶**：activate（带签名验证 + DB IO，重）/ heartbeat（频率高，但只查 Redis + JWT 解析，轻）/ admin-login（防爆破）三档独立配置，避免一个高频接口把另一个挤爆。

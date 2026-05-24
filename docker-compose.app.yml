@@ -9,10 +9,11 @@ version: "3.8"
 
 services:
   app:
+    # 优先用预构建镜像（CI 推到 GHCR）；本地没拉到时 docker compose 会回落到 build
+    image: ${KAMI_IMAGE:-kami-auth/server:latest}
     build:
       context: .
       dockerfile: Dockerfile
-    image: kami-auth/server:latest
     container_name: kami-auth-app
     restart: unless-stopped
     environment:

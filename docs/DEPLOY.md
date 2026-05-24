@@ -49,16 +49,52 @@ docker compose -f docker-compose.yml ps
 # 首次启动会自动执行 server/src/main/resources/db/01_schema.sql + 02_seed.sql
 ```
 
-## 3. 构建 + 启动 app
+## 3. 启动 app
+
+二选一即可。
+
+### 3.A 拉 GHCR 镜像（推荐）
+
+CI 在每次 main / `v*.*.*` tag 推送后自动构建 `linux/amd64` + `linux/arm64` 多架构镜像并推 GHCR。
+
+```bash
+# 替换为你 fork 的 owner
+docker pull ghcr.io/small-thunder/kami-auth:latest
+
+# docker-compose.app.yml 默认走 build:，改成直接 image: 即可
+# 或者临时通过环境变量覆盖（compose 的 image 会优先本地）
+KAMI_IMAGE=ghcr.io/small-thunder/kami-auth:latest \
+  docker compose -f docker-compose.app.yml --env-file .env up -d
+```
+
+### 3.B 从源码本地构建
 
 ```bash
 # 镜像内置 JDK17 + Maven + Node20，构建会把 web 子项目嵌入 jar
 docker compose -f docker-compose.app.yml --env-file .env up -d --build
 docker compose -f docker-compose.app.yml logs -f app
-# 健康检查通过后访问：
-#   后台 (开发环境)：http://host:9527/doc.html
-#   生产关闭：通过 Nginx 反代到 443，仅暴露 / 和 /api
 ```
+
+健康检查通过后访问：
+
+- 后台（开发环境）：`http://host:9527/`
+- 生产：通过 Nginx / Caddy 反代到 443，仅暴露 `/` 和 `/api`
+
+## 3.5 限流调优
+
+默认令牌桶配置（`application.yml -> kami.security.rate-limit`）：
+
+| 桶 | 路径 | 默认 RPM |
+|---|---|---|
+| `activate` | `/api/client/activate` | 10 |
+| `heartbeat` | `/api/client/{heartbeat,verify,unbind}` | 600 |
+| `admin-login` | `/api/admin/auth/login` | 30 |
+
+被限流时返回 `HTTP 429 + Retry-After: 60`，body 是统一的 `Result.fail(RATE_LIMIT=4005)`。
+
+按业务真实 QPS 调整，例如 1k 在线设备 / 30s 心跳间隔 ≈ 33 RPS ≈ 2000 RPM，
+建议：`heartbeat-rate-per-min: 3000` 留出 50% 余量。
+
 
 ## 4. Nginx 示例
 

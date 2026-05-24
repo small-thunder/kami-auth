@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+# 同一分支多次推送只跑最新一次
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ========================================================
+  # 后端：JDK 17 + Maven，跑 unit test
+  # ========================================================
+  server:
+    name: server (jdk17 / maven)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: mvn verify
+        working-directory: server
+        run: mvn -B -s ../.mvn-settings.xml -DskipITs verify
+
+      - name: Upload jar
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kami-auth-server-jar
+          path: server/target/kami-auth-server.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  # ========================================================
+  # 前端：Node 20，类型检查 + 产物构建
+  # ========================================================
+  web:
+    name: web (node20 / vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install (npm ci)
+        working-directory: web
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund;
+          else npm install --no-audit --no-fund; fi
+
+      - name: Build (vue-tsc + vite)
+        working-directory: web
+        run: npm run build
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: kami-auth-web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # ========================================================
+  # SDK：Python (pytest) + Node (node:test)
+  # ========================================================
+  sdk-python:
+    name: sdk-python (3.11)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install
+        working-directory: sdk/python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev]
+
+      - name: pytest
+        working-directory: sdk/python
+        run: pytest -q
+
+  sdk-node:
+    name: sdk-node (node20)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install + tsc + node:test
+        working-directory: sdk/node
+        run: |
+          npm install --no-audit --no-fund
+          npm run build --if-present
+          npm test

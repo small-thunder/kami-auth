@@ -46,10 +46,12 @@ kami:
   security:
     # 客户端请求时间窗口（秒），超过判定重放
     request-ttl-seconds: 300
-    # 单 IP 客户端 API 限流（每分钟）
-    client-rate-per-minute: 120
-    # 单 IP 后台登录限流（每分钟）
-    admin-login-rate-per-minute: 10
+    # 单 IP 限流（令牌桶；Caffeine 缓存最多 5w 个 IP，30 分钟未访问回收）
+    rate-limit:
+      enabled: true
+      activate-rate-per-min: 10        # /api/client/activate
+      heartbeat-rate-per-min: 600      # /api/client/{heartbeat,verify,unbind}
+      admin-login-rate-per-min: 30     # /api/admin/auth/login
   cors:
     allowed-origins:
       - http://localhost:5173
