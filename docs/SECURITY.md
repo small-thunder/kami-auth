@@ -4,8 +4,9 @@
 
 | 密钥 | 长度 | 存放 | 用途 |
 |------|------|------|------|
-| `app.crypto.master-key` | 32B | 环境变量（`APP_CRYPTO_MASTER_KEY`） | AES 加密落库的产品 RSA 私钥 / HMAC secret |
-| `app.jwt.secret` | ≥32B | 环境变量（`APP_JWT_SECRET`） | 后台/客户端 JWT 签名 |
+| `kami.crypto.db-aes-key` | 32B（ASCII） | 环境变量 `KAMI_DB_AES_KEY` | AES 加密落库的产品 RSA 私钥 / HMAC secret |
+| `kami.jwt.admin-secret` | base64 后 ≥32B | 环境变量 `KAMI_JWT_ADMIN_SECRET` | 后台 JWT 签名 |
+| `kami.jwt.client-secret` | base64 后 ≥32B | 环境变量 `KAMI_JWT_CLIENT_SECRET` | 客户端 JWT 签名（与 admin 隔离） |
 | 产品 RSA 私钥 | 2048b | DB（master-key AES 加密） | 解密客户端 activate payload |
 | 产品 HMAC secret | 32B | DB（master-key AES 加密） | activate 阶段签名校验 |
 | sessionKey | 32B（AES-256） | 仅内存 / `device.session_key_enc`（产品公钥加密） | AES-GCM 业务通道 |
@@ -38,7 +39,7 @@
 
 ## 上线 checklist
 
-- [ ] 改 `APP_JWT_SECRET` / `APP_CRYPTO_MASTER_KEY` / 默认管理员密码 / MySQL/Redis 密码
+- [ ] 改 `KAMI_JWT_ADMIN_SECRET` / `KAMI_JWT_CLIENT_SECRET` / `KAMI_DB_AES_KEY` / 默认管理员密码 / MySQL/Redis 密码
 - [ ] 关闭 OpenAPI：`springdoc.api-docs.enabled=false`、`knife4j.production=true`
 - [ ] MySQL/Redis 端口仅 `127.0.0.1:` bind 或 docker 内网
 - [ ] Nginx 反代仅暴露 9527 → 443

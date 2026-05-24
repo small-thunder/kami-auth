@@ -67,6 +67,18 @@ knife4j:
   setting:
     language: zh-CN
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  health:
+    redis:
+      enabled: false   # 没起 redis 时不让 /health 失败
+
 logging:
   level:
     root: INFO

@@ -4,25 +4,28 @@
 
 ## 路线图
 
-### Phase 0 · 仓库 & 基建（进行中）
+### Phase 0 · 仓库 & 基建 ✅
 - [x] Spring Boot 骨架（pom + common + CryptoUtils + DB schema）
 - [x] `docker-compose.yml`：独立 MySQL 8.0 + Redis 7（数据卷在 `.docker/`）
 - [x] `Dockerfile`：多阶段（builder = `eclipse-temurin:17-jdk` + Maven + Node20，runtime = `eclipse-temurin:17-jre`）
 - [x] `docker-compose.app.yml`：仅编排应用容器，外接已部署的 mysql/redis
 - [x] `PROGRESS.md` 路线图
 - [x] `docs/API.md` / `docs/SECURITY.md` / `docs/DEPLOY.md` 骨架
-- [ ] `git init` + push 到 `https://github.com/small-thunder/kami-auth`（需用户授权远程推送）
+- [x] `git init` 完成；远程已添加 `https://github.com/small-thunder/kami-auth`，**等用户执行 `git push -u origin main`**
 - [ ] GitHub Actions：PR / push 时执行 `mvn -B verify` + 镜像构建（Phase 5 完成）
 
-### Phase 1 · 后端管理域
-- [ ] `modules/admin`：登录(JWT)、个人信息、改密、管理员 CRUD（仅 super）
-- [ ] `modules/product`：CRUD + 自动生成 RSA/HMAC 密钥（私钥用 `app.crypto.master-key` AES 加密落库）
-- [ ] `modules/card`：CRUD、批量生成、批次查询、CSV 导出、批量禁用/续期/重置
-- [ ] `modules/device`：列表、详情、强制解绑、封禁
-- [ ] `modules/log`：心跳日志查询、admin 操作审计
-- [ ] `security`：`JwtAuthFilter` + `SecurityConfig`、登录失败计数（Caffeine + Redis）
-- [ ] `aspect/AdminLogAspect`：基于 `@AuditLog` 注解的 AOP 写审计
-- [ ] 单元测试：crypto / card 状态机 / activate flow
+### Phase 1 · 后端管理域 ✅
+- [x] `modules/admin`：登录(JWT)、个人信息、改密、登出（审计）；登录失败计数（Caffeine + Redis）
+- [x] `modules/product`：CRUD + 自动生成 RSA-2048/HMAC + 密钥轮换 + master-key AES 加密落库
+- [x] `modules/card`：批量生成、分页查询、批量启停/续期、CSV 导出、删除（卡号生成去除易混字符）
+- [x] `modules/device`：列表、强制解绑、封禁
+- [x] `modules/log`：心跳日志查询（admin 侧）
+- [x] `modules/admin/DashboardController`：仪表盘汇总指标
+- [x] `security`：`JwtService`(admin/client 双 secret) + `JwtAuthFilter` + `SecurityConfig`(BCrypt)
+- [x] `aspect/AuditLog` + `AdminLogAspect`：注解化 AOP 异步写 `admin_log`（含 SpEL targetId）
+- [x] `actuator/health` 暴露给 docker healthcheck
+- [x] `mvn -DskipTests compile` 通过（JDK 17 + Maven 3.6.3 + aliyun 镜像）
+- [ ] 单元测试：crypto / card 状态机 / activate flow（推迟到 P2 一并补，因为 activate 在 P2）
 
 ### Phase 2 · 客户端加密协议
 - [ ] `/api/client/activate`：RSA-OAEP 解请求 → 校 HMAC/nonce/ts → 验卡密 → 绑设备 → 下发 sessionKey + JWT
@@ -62,6 +65,7 @@
 |------|------|------|
 | 2026-05-24 | P0 | 项目骨架（pom / common / CryptoUtils / schema） |
 | 2026-05-24 | P0 | docker-compose 独立 mysql/redis、Dockerfile 多阶段、compose.app、四份核心文档骨架 |
+| 2026-05-24 | P1 | 完成 admin/product/card/device/log/dashboard 全部 controller·service·mapper·entity·dto；JwtService(admin+client) + SecurityConfig + AuditLog AOP；env 命名统一为 `KAMI_*`；actuator 暴露 health；`mvn compile` 通过 |
 
 ---
 

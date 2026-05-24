@@ -32,8 +32,9 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-kami_redis_pwd_change_me}
 
       # —— 应用密钥（生产必须改）
-      APP_JWT_SECRET: ${APP_JWT_SECRET:-change_me_jwt_secret_at_least_32_bytes_long_!!}
-      APP_CRYPTO_MASTER_KEY: ${APP_CRYPTO_MASTER_KEY:-change_me_master_key_32_bytes_long_!!!!}
+      KAMI_JWT_ADMIN_SECRET: ${KAMI_JWT_ADMIN_SECRET}
+      KAMI_JWT_CLIENT_SECRET: ${KAMI_JWT_CLIENT_SECRET}
+      KAMI_DB_AES_KEY: ${KAMI_DB_AES_KEY}
 
       JAVA_OPTS: "-XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8"
     ports:

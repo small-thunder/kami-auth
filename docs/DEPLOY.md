@@ -33,9 +33,12 @@ REDIS_HOST=kami-auth-redis
 REDIS_PORT=6379
 REDIS_PASSWORD=请改成强密码
 
-# 应用密钥（必须改！）
-APP_JWT_SECRET=至少32字节的随机串_____________________
-APP_CRYPTO_MASTER_KEY=正好32字节(AES-256)的随机串______
+# 应用密钥（必须改！）— 后台 JWT 密钥，base64 后 ≥32 字节
+KAMI_JWT_ADMIN_SECRET=BASE64_AT_LEAST_32_BYTES_AFTER_DECODE_xxxxxxxxxxxxxxx
+# 客户端 JWT 密钥（与 admin 不同，便于隔离）
+KAMI_JWT_CLIENT_SECRET=BASE64_AT_LEAST_32_BYTES_AFTER_DECODE_yyyyyyyyyyyyy
+# DB 加密 master-key，明文 32 字节 ASCII（AES-256-GCM）
+KAMI_DB_AES_KEY=ChangeMeBeforeProduction12345678
 ```
 
 ## 2. 启动独立 MySQL + Redis
