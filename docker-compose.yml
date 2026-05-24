@@ -1,0 +1,53 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: kami-auth-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: kami_root_pwd_change_me
+      MYSQL_DATABASE: kami_auth
+      MYSQL_USER: kami
+      MYSQL_PASSWORD: kami_pwd_change_me
+      TZ: Asia/Shanghai
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --max-connections=500
+    ports:
+      - "127.0.0.1:3306:3306"  # 仅本机访问，上线后建议彻底关闭对外
+    volumes:
+      - ./.docker/mysql/data:/var/lib/mysql
+      - ./server/src/main/resources/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-pkami_root_pwd_change_me"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: kami-auth-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - kami_redis_pwd_change_me
+      - --appendonly
+      - "yes"
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./.docker/redis/data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "kami_redis_pwd_change_me", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  default:
+    name: kami-auth-net

@@ -1,0 +1,54 @@
+version: "3.8"
+
+# =============================================================
+# 应用编排（仅 app；mysql/redis 走独立 docker-compose.yml）
+# 用法：
+#   1) docker compose -f docker-compose.yml up -d              # 起 mysql+redis
+#   2) docker compose -f docker-compose.app.yml up -d --build  # 起 app
+# =============================================================
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kami-auth/server:latest
+    container_name: kami-auth-app
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Shanghai
+
+      # —— 外部 MySQL（默认指向 docker-compose.yml 里那套，用 host.docker.internal 也可）
+      DB_HOST: ${DB_HOST:-kami-auth-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-kami_auth}
+      DB_USER: ${DB_USER:-kami}
+      DB_PASSWORD: ${DB_PASSWORD:-kami_pwd_change_me}
+
+      # —— 外部 Redis
+      REDIS_HOST: ${REDIS_HOST:-kami-auth-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-kami_redis_pwd_change_me}
+
+      # —— 应用密钥（生产必须改）
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-change_me_jwt_secret_at_least_32_bytes_long_!!}
+      APP_CRYPTO_MASTER_KEY: ${APP_CRYPTO_MASTER_KEY:-change_me_master_key_32_bytes_long_!!!!}
+
+      JAVA_OPTS: "-XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8"
+    ports:
+      - "9527:9527"
+    networks:
+      - kami-auth-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9527/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+networks:
+  # 复用 docker-compose.yml 创建的同名网络，使应用与 MySQL/Redis 互通
+  kami-auth-net:
+    external: true
+    name: kami-auth-net

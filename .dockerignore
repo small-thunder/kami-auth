@@ -1,0 +1,15 @@
+.git
+.gitignore
+.idea
+.vscode
+.docker
+**/target
+**/node_modules
+**/dist
+**/.pnpm-store
+**/__pycache__
+**/*.iml
+*.log
+docs
+README.md
+PROGRESS.md

@@ -1,0 +1,74 @@
+# Kami-Auth 开发进度
+
+> 本文档随每个阶段提交持续更新。每完成一个 checkbox 立刻打勾，并在「最近变更」记录一行。
+
+## 路线图
+
+### Phase 0 · 仓库 & 基建（进行中）
+- [x] Spring Boot 骨架（pom + common + CryptoUtils + DB schema）
+- [x] `docker-compose.yml`：独立 MySQL 8.0 + Redis 7（数据卷在 `.docker/`）
+- [x] `Dockerfile`：多阶段（builder = `eclipse-temurin:17-jdk` + Maven + Node20，runtime = `eclipse-temurin:17-jre`）
+- [x] `docker-compose.app.yml`：仅编排应用容器，外接已部署的 mysql/redis
+- [x] `PROGRESS.md` 路线图
+- [x] `docs/API.md` / `docs/SECURITY.md` / `docs/DEPLOY.md` 骨架
+- [ ] `git init` + push 到 `https://github.com/small-thunder/kami-auth`（需用户授权远程推送）
+- [ ] GitHub Actions：PR / push 时执行 `mvn -B verify` + 镜像构建（Phase 5 完成）
+
+### Phase 1 · 后端管理域
+- [ ] `modules/admin`：登录(JWT)、个人信息、改密、管理员 CRUD（仅 super）
+- [ ] `modules/product`：CRUD + 自动生成 RSA/HMAC 密钥（私钥用 `app.crypto.master-key` AES 加密落库）
+- [ ] `modules/card`：CRUD、批量生成、批次查询、CSV 导出、批量禁用/续期/重置
+- [ ] `modules/device`：列表、详情、强制解绑、封禁
+- [ ] `modules/log`：心跳日志查询、admin 操作审计
+- [ ] `security`：`JwtAuthFilter` + `SecurityConfig`、登录失败计数（Caffeine + Redis）
+- [ ] `aspect/AdminLogAspect`：基于 `@AuditLog` 注解的 AOP 写审计
+- [ ] 单元测试：crypto / card 状态机 / activate flow
+
+### Phase 2 · 客户端加密协议
+- [ ] `/api/client/activate`：RSA-OAEP 解请求 → 校 HMAC/nonce/ts → 验卡密 → 绑设备 → 下发 sessionKey + JWT
+- [ ] `/api/client/heartbeat`：JWT + AES-GCM body + HMAC，刷新 expireAt，更新在线状态
+- [ ] `/api/client/verify`：业务深度校验（剩余时长/次数加密下发，绝不返回明文 bool）
+- [ ] `/api/client/unbind`：客户端主动解绑
+- [ ] `NonceStore`：Redis SETNX + TTL，Caffeine fallback
+- [ ] 离线扫描：定时任务把超过 `offline_timeout` 的设备置离线
+- [ ] 自动解绑：`auto_unbind_timeout > 0` 的设备过期解绑
+
+### Phase 3 · Vue 3 后台
+- [ ] `web/` 项目（Vite + TS + Element Plus + Pinia + UnoCSS）
+- [ ] 登录、布局、菜单、权限指令
+- [ ] 仪表盘（在线设备 / 心跳趋势 / 激活趋势 / 卡密余量）
+- [ ] 产品管理 / 卡密管理（含批量生成对话框 + CSV 导出）
+- [ ] 设备管理 / 心跳日志 / 审计日志
+- [ ] 个人中心、改密、超管才能看的管理员管理
+
+### Phase 4 · 客户端 SDK
+- [ ] Python：`sdk/python/kamiauth/`，含 `Client.activate / heartbeat_loop / verify`，pytest demo
+- [ ] Node：`sdk/node/`，TypeScript，含 `KamiAuthClient`，jest demo
+- [ ] 设备指纹采集：CPU + MAC + 主板 + 磁盘序列号 → SHA256
+- [ ] 失败重试 + 心跳调度 + 离线缓存策略
+
+### Phase 5 · 加固
+- [ ] 全局限流（Bucket4j 或自研）
+- [ ] 风控：异常 IP / 心跳频率突变 → 告警 webhook
+- [ ] ProGuard / ClassFinal 混淆服务端 jar
+- [ ] GitHub Actions：构建 + Docker 镜像推送 GHCR
+- [ ] 部署演练：阿里云 ECS / 自托管 docker swarm
+
+---
+
+## 最近变更
+
+| 日期 | 阶段 | 摘要 |
+|------|------|------|
+| 2026-05-24 | P0 | 项目骨架（pom / common / CryptoUtils / schema） |
+| 2026-05-24 | P0 | docker-compose 独立 mysql/redis、Dockerfile 多阶段、compose.app、四份核心文档骨架 |
+
+---
+
+## 设计决策记录
+
+- **数据库与缓存独立部署**：`docker-compose.yml` 只编排 MySQL + Redis，应用走 `docker-compose.app.yml`，便于把 DB 部署到托管实例（RDS/云数据库）而 app 横向扩展。
+- **应用镜像多阶段**：构建期需要 JDK17 + Maven + Node20（Web 子项目编译后嵌入 jar 的 `static/`），运行期只保留 JRE17 + jar，镜像最终大小约 220MB。
+- **产品级密钥隔离**：每个 product 生成独立 RSA 2048 + HMAC，私钥/HMAC 用全局 `app.crypto.master-key`(AES) 加密后落库，泄露 DB 也拿不到明文。
+- **心跳响应不返回布尔**：返回剩余 ttl + 加密的产品配置，破解者无法 patch 一个 `if(authed)` 跳过。
+- **nonce 防重放**：Redis 优先（`SET key 1 EX 600 NX`），未配置 Redis 则 Caffeine（仅单实例可用）。
