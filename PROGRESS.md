@@ -45,11 +45,11 @@
 - [ ] 设备管理 / 心跳日志 / 审计日志
 - [ ] 个人中心、改密、超管才能看的管理员管理
 
-### Phase 4 · 客户端 SDK
-- [ ] Python：`sdk/python/kamiauth/`，含 `Client.activate / heartbeat_loop / verify`，pytest demo
-- [ ] Node：`sdk/node/`，TypeScript，含 `KamiAuthClient`，jest demo
-- [ ] 设备指纹采集：CPU + MAC + 主板 + 磁盘序列号 → SHA256
-- [ ] 失败重试 + 心跳调度 + 离线缓存策略
+### Phase 4 · 客户端 SDK ✅
+- [x] **Python SDK** (`sdk/python/`)：`kamiauth` 包，纯 `cryptography` + `requests`；支持自定义指纹 / 后台守护心跳线程 / typed errors；`tests/test_protocol.py` 端到端通过
+- [x] **Node SDK** (`sdk/node/`)：TS + ESM，零运行时依赖（内置 `node:crypto` + `fetch`）；`tsc --noEmit` 通过；`node --test` 端到端测试通过
+- [x] 跨平台硬件指纹采集（Windows wmic / macOS ioreg / Linux machine-id + MAC）
+- [x] 协议字段顺序、签名公式与 server / Java 测试**完全一致**
 
 ### Phase 5 · 加固
 - [ ] 全局限流（Bucket4j 或自研）
@@ -68,6 +68,7 @@
 | 2026-05-24 | P0 | docker-compose 独立 mysql/redis、Dockerfile 多阶段、compose.app、四份核心文档骨架 |
 | 2026-05-24 | P1 | 完成 admin/product/card/device/log/dashboard 全部 controller·service·mapper·entity·dto；JwtService(admin+client) + SecurityConfig + AuditLog AOP；env 命名统一为 `KAMI_*`；actuator 暴露 health；`mvn compile` 通过 |
 | 2026-05-24 | P2 | 客户端协议（activate/heartbeat/verify/unbind）+ NonceStore + DeviceScanScheduler；信封改为混合加密（双向 RSA(AESKey)+AES(payload)）；CryptoUtilsTest 7 用例全部通过 |
+| 2026-05-24 | P4 | Python SDK + Node SDK 双实现；两边都自带端到端协议测试（mock 服务）；零运行时依赖（Node）/ 仅 cryptography+requests（Python） |
 
 ---
 
